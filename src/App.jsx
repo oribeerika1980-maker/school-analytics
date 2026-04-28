@@ -1,243 +1,236 @@
-import React, { useState, useEffect } from 'react';
-import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import UkraineMap from './components/UkraineMap';
-import ManagerRatings from './components/ManagerRatings';
-import RegionalStats from './components/RegionalStats';
-import axios from 'axios';
+import { useState, useEffect } from 'react';
+import { fetchDashboardStats } from './services/sheetsService';
 import './App.css';
 
-function App() {
+const STATUS_COLORS = {
+  'Проведено презентацію': '#6366f1',
+  'Домовленість': '#22c55e',
+  'Відмова': '#ef4444',
+};
+
+function StatCard({ value, label, color }) {
+  return (
+    <div className="stat-card">
+      <div className="stat-value" style={{ color }}>{value}</div>
+      <div className="stat-label">{label}</div>
+    </div>
+  );
+}
+
+function RegionBar({ region, prezentatsii, domovilenist, vidmova, total, maxTotal }) {
+  const pct = (v) => maxTotal > 0 ? (v / maxTotal) * 100 : 0;
+  return (
+    <div className="region-row">
+      <div className="region-name">{region}</div>
+      <div className="region-bar-wrap">
+        <div className="region-bar" style={{ width: `${pct(prezentatsii)}%`, background: '#6366f1' }} title={`Презентації: ${prezentatsii}`} />
+        <div className="region-bar" style={{ width: `${pct(domovilenist)}%`, background: '#22c55e' }} title={`Домовленості: ${domovilenist}`} />
+        <div className="region-bar" style={{ width: `${pct(vidmova)}%`, background: '#ef4444' }} title={`Відмова: ${vidmova}`} />
+      </div>
+      <div className="region-total">{total}</div>
+    </div>
+  );
+}
+
+export default function App() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [lastUpdate, setLastUpdate] = useState(new Date());
+  const [lastUpdated, setLastUpdated] = useState(null);
 
-  // Читаємо дані з Google Sheets
-  useEffect(() => {
-    fetchData();
-    const interval = setInterval(fetchData, 3600000); // Оновлюємо щогодини
-    return () => clearInterval(interval);
-  }, []);
-
-  const fetchData = async () => {
+  const loadData = async () => {
     try {
       setLoading(true);
-      
-      // URL вашої публічної Google Sheets (експортована як CSV)
-      const SPREADSHEET_ID = '1xUe-SaUFlFA3mRkcRJBZS7pkZN_MPD5OyAoao7T4wDk';
-      const SHEET_ID = 'DASHBOARD_DATA';
-      
-      // Альтернативно читаємо з GitHub або локального JSON
-      // На Vercel можна використати GitHub API для читання файлу
-      
-      // Для тестування використовуємо mock дані
-      const mockData = generateMockData();
-      setData(mockData);
-      setLastUpdate(new Date());
-      
-    } catch (err) {
-      console.error('Помилка при завантаженні даних:', err);
-      setError(err.message);
-      // Використовуємо mock дані при помилці
-      setData(generateMockData());
+      setError(null);
+      const stats = await fetchDashboardStats();
+      setData(stats);
+      setLastUpdated(new Date().toLocaleString('uk-UA'));
+    } catch (e) {
+      setError('Помилка завантаження даних: ' + e.message);
     } finally {
       setLoading(false);
     }
   };
 
-  // Mock дані для демонстрації
-  const generateMockData = () => ({
-    timestamp: new Date().toISOString(),
-    regions: [
-      { oblast: 'Дніпропетровська', 'Проведено презентацію': 74, 'Домовленість': 12, 'Відмова': 8, total: 94 },
-      { oblast: 'Київська', 'Проведено презентацію': 67, 'Домовленість': 15, 'Відмова': 10, total: 92 },
-      { oblast: 'Львівська', 'Проведено презентацію': 34, 'Домовленість': 8, 'Відмова': 6, total: 48 },
-      { oblast: 'Харківська', 'Проведено презентацію': 21, 'Домовленість': 5, 'Відмова': 4, total: 30 },
-      { oblast: 'Чернівецька', 'Проведено презентацію': 42, 'Домовленість': 10, 'Відмова': 5, total: 57 },
-      { oblast: 'Чернігівська', 'Проведено презентацію': 32, 'Домовленість': 8, 'Відмова': 3, total: 43 },
-      { oblast: 'Тернопільська', 'Проведено презентацію': 25, 'Домовленість': 6, 'Відмова': 2, total: 33 },
-      { oblast: 'Волинська', 'Проведено презентацію': 24, 'Домовленість': 5, 'Відмова': 3, total: 32 },
-    ],
-    managers: [
-      { manager: 'Арсен Рудавський', 'Проведено презентацію': 45, 'Домовленість': 12, 'Відмова': 5, total: 62, conversionRate: '72.6%', agreementRate: '19.4%' },
-      { manager: 'Марія Гусєва', 'Проведено презентацію': 38, 'Домовленість': 10, 'Відмова': 6, total: 54, conversionRate: '70.4%', agreementRate: '18.5%' },
-      { manager: 'Марія Лукій', 'Проведено презентацію': 35, 'Домовленість': 9, 'Відмова': 4, total: 48, conversionRate: '72.9%', agreementRate: '18.8%' },
-      { manager: 'Єлизавета Андрієнко', 'Проведено презентацію': 28, 'Домовленість': 8, 'Відмова': 5, total: 41, conversionRate: '68.3%', agreementRate: '19.5%' },
-      { manager: 'Богдана Меженська', 'Проведено презентацію': 32, 'Домовленість': 7, 'Відмова': 6, total: 45, conversionRate: '71.1%', agreementRate: '15.6%' },
-      { manager: 'Діана Тивонюк', 'Проведено презентацію': 30, 'Домовленість': 8, 'Відмова': 4, total: 42, conversionRate: '71.4%', agreementRate: '19.0%' },
-      { manager: 'Юлія Каптановська', 'Проведено презентацію': 27, 'Домовленість': 6, 'Відмова': 3, total: 36, conversionRate: '75.0%', agreementRate: '16.7%' },
-    ]
-  });
+  useEffect(() => {
+    loadData();
+    // Auto-refresh every 5 minutes
+    const interval = setInterval(loadData, 5 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, []);
 
-  if (loading && !data) {
-    return (
-      <div className="app loading">
-        <div className="spinner"></div>
-        <p>Завантаження даних...</p>
-      </div>
-    );
-  }
-
-  if (error && !data) {
-    return (
-      <div className="app error">
-        <h2>⚠️ Помилка</h2>
-        <p>{error}</p>
-        <button onClick={fetchData}>Спробувати знову</button>
-      </div>
-    );
-  }
-
-  const totalSchools = data?.regions.reduce((sum, r) => sum + r.total, 0) || 0;
-  const totalPresentations = data?.regions.reduce((sum, r) => sum + r['Проведено презентацію'], 0) || 0;
-  const totalAgreements = data?.regions.reduce((sum, r) => sum + r['Домовленість'], 0) || 0;
-  const conversionRate = totalSchools > 0 ? ((totalPresentations / totalSchools) * 100).toFixed(1) : 0;
-
-  const pieData = [
-    { name: 'Презентації', value: totalPresentations, color: '#10b981' },
-    { name: 'Домовленості', value: totalAgreements, color: '#3b82f6' },
-    { name: 'Відмови', value: totalSchools - totalPresentations - totalAgreements, color: '#ef4444' },
-  ];
+  const maxTotal = data ? Math.max(...data.regional.map(r => r.total)) : 1;
 
   return (
     <div className="app">
       <header className="header">
-        <div className="header-content">
-          <h1>📊 Аналітика Шкіл України</h1>
-          <p>Платформа для відстеження роботи менеджерів</p>
+        <div className="header-left">
+          <span className="logo">📊</span>
+          <div>
+            <h1>Аналітика Шкіл України</h1>
+            <p className="subtitle">Платформа для відстеження роботи менеджерів по школах України</p>
+          </div>
         </div>
-        <div className="header-meta">
-          <span className="last-update">
-            🔄 Оновлено: {lastUpdate.toLocaleString('uk-UA')}
-          </span>
+        <div className="header-right">
+          {lastUpdated && <span className="updated">🔄 Оновлено: {lastUpdated}</span>}
+          <button className="refresh-btn" onClick={loadData} disabled={loading}>
+            {loading ? '⏳' : '🔄'} Оновити
+          </button>
         </div>
       </header>
 
       <nav className="tabs">
-        <button 
-          className={`tab ${activeTab === 'dashboard' ? 'active' : ''}`}
-          onClick={() => setActiveTab('dashboard')}
-        >
-          📈 Дашборд
-        </button>
-        <button 
-          className={`tab ${activeTab === 'map' ? 'active' : ''}`}
-          onClick={() => setActiveTab('map')}
-        >
-          🗺️ Карта
-        </button>
-        <button 
-          className={`tab ${activeTab === 'managers' ? 'active' : ''}`}
-          onClick={() => setActiveTab('managers')}
-        >
-          👥 Менеджери
-        </button>
-        <button 
-          className={`tab ${activeTab === 'regions' ? 'active' : ''}`}
-          onClick={() => setActiveTab('regions')}
-        >
-          🏛️ Регіони
-        </button>
+        {[
+          { id: 'dashboard', label: '📊 Дашборд' },
+          { id: 'regions', label: '🗺️ Регіони' },
+          { id: 'managers', label: '👥 Менеджери' },
+        ].map(tab => (
+          <button
+            key={tab.id}
+            className={`tab ${activeTab === tab.id ? 'active' : ''}`}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
       </nav>
 
-      <main className="content">
-        {/* ===== ДАШБОРД ===== */}
-        {activeTab === 'dashboard' && (
-          <section className="dashboard">
-            <div className="metrics">
-              <div className="metric-card primary">
-                <div className="metric-value">{totalSchools}</div>
-                <div className="metric-label">Всього шкіл</div>
-              </div>
-              <div className="metric-card success">
-                <div className="metric-value">{totalPresentations}</div>
-                <div className="metric-label">Презентацій проведено</div>
-              </div>
-              <div className="metric-card info">
-                <div className="metric-value">{totalAgreements}</div>
-                <div className="metric-label">Домовленостей</div>
-              </div>
-              <div className="metric-card highlight">
-                <div className="metric-value">{conversionRate}%</div>
-                <div className="metric-label">Конверсія</div>
-              </div>
-            </div>
+      <main className="main">
+        {loading && (
+          <div className="loading">
+            <div className="spinner" />
+            <p>Завантаження даних з Google Sheets...</p>
+          </div>
+        )}
 
-            <div className="charts-grid">
-              <div className="chart-card">
-                <h3>📊 Розподіл по статусам</h3>
-                <ResponsiveContainer width="100%" height={300}>
-                  <PieChart>
-                    <Pie
-                      data={pieData}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      label={({ name, value, percent }) => 
-                        `${name}: ${value} (${(percent * 100).toFixed(0)}%)`
-                      }
-                      outerRadius={80}
-                      fill="#8884d8"
-                      dataKey="value"
-                    >
-                      {pieData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
+        {error && (
+          <div className="error">
+            <p>⚠️ {error}</p>
+            <button onClick={loadData}>Спробувати знову</button>
+          </div>
+        )}
+
+        {!loading && !error && data && (
+          <>
+            {activeTab === 'dashboard' && (
+              <div className="dashboard">
+                <div className="stats-grid">
+                  <StatCard value={data.totalSchools} label="ВСЬОГО ШКІЛ" color="#6366f1" />
+                  <StatCard value={data.totalPresentations} label="ПРЕЗЕНТАЦІЙ ПРОВЕДЕНО" color="#3b82f6" />
+                  <StatCard value={data.totalAgreements} label="ДОМОВЛЕНОСТЕЙ" color="#22c55e" />
+                  <StatCard value={`${data.conversion}%`} label="КОНВЕРСІЯ" color="#f59e0b" />
+                </div>
+
+                <div className="cards-row">
+                  <div className="card">
+                    <h3>📊 Розподіл по статусах</h3>
+                    <div className="pie-legend">
+                      <div className="legend-item">
+                        <span className="dot" style={{ background: '#6366f1' }} />
+                        Презентації: <b>{data.totalPresentations}</b>
+                      </div>
+                      <div className="legend-item">
+                        <span className="dot" style={{ background: '#22c55e' }} />
+                        Домовленості: <b>{data.totalAgreements}</b>
+                      </div>
+                      <div className="legend-item">
+                        <span className="dot" style={{ background: '#ef4444' }} />
+                        Відмови: <b>{data.totalRefusals}</b>
+                      </div>
+                    </div>
+                    <div className="bar-visual">
+                      {[
+                        { v: data.totalPresentations, c: '#6366f1' },
+                        { v: data.totalAgreements, c: '#22c55e' },
+                        { v: data.totalRefusals, c: '#ef4444' },
+                      ].map(({ v, c }, i) => (
+                        <div key={i} style={{
+                          height: `${Math.max(10, (v / data.totalSchools) * 200)}px`,
+                          background: c, borderRadius: 8, flex: 1, margin: '0 4px',
+                          display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+                          paddingBottom: 8, color: '#fff', fontWeight: 700
+                        }}>{v}</div>
                       ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
+                    </div>
+                  </div>
+
+                  <div className="card">
+                    <h3>🏆 Топ менеджери</h3>
+                    <div className="manager-list">
+                      {[...data.managerStats]
+                        .sort((a, b) => b.agreements - a.agreements)
+                        .slice(0, 5)
+                        .map((m, i) => (
+                          <div key={m.name} className="manager-row">
+                            <span className="rank">#{i + 1}</span>
+                            <span className="mgr-name">{m.name.split(' ')[0]}</span>
+                            <span className="mgr-agreements" style={{ color: '#22c55e' }}>✅ {m.agreements}</span>
+                            <span className="mgr-total">/ {m.total}</span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                </div>
               </div>
+            )}
 
-              <div className="chart-card">
-                <h3>📈 По топ-5 регіонам</h3>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart
-                    data={data?.regions.sort((a, b) => b.total - a.total).slice(0, 5) || []}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="oblast" angle={-45} textAnchor="end" height={80} />
-                    <YAxis />
-                    <Tooltip />
-                    <Legend />
-                    <Bar dataKey="Проведено презентацію" fill="#10b981" name="Презентації" />
-                    <Bar dataKey="Домовленість" fill="#3b82f6" name="Домовленості" />
-                    <Bar dataKey="Відмова" fill="#ef4444" name="Відмови" />
-                  </BarChart>
-                </ResponsiveContainer>
+            {activeTab === 'regions' && (
+              <div className="card">
+                <h3>📍 Результати по регіонах</h3>
+                <div className="legend-row">
+                  <span><span className="dot" style={{ background: '#6366f1' }} /> Презентації</span>
+                  <span><span className="dot" style={{ background: '#22c55e' }} /> Домовленості</span>
+                  <span><span className="dot" style={{ background: '#ef4444' }} /> Відмови</span>
+                </div>
+                <div className="regions-list">
+                  {[...data.regional]
+                    .sort((a, b) => b.total - a.total)
+                    .map(r => (
+                      <RegionBar key={r.region} {...r} maxTotal={maxTotal} />
+                    ))}
+                </div>
               </div>
-            </div>
-          </section>
-        )}
+            )}
 
-        {/* ===== КАРТА ===== */}
-        {activeTab === 'map' && (
-          <section className="map-section">
-            <UkraineMap regionData={data?.regions} />
-          </section>
-        )}
-
-        {/* ===== МЕНЕДЖЕРИ ===== */}
-        {activeTab === 'managers' && (
-          <section className="managers-section">
-            <ManagerRatings managers={data?.managers} />
-          </section>
-        )}
-
-        {/* ===== РЕГІОНИ ===== */}
-        {activeTab === 'regions' && (
-          <section className="regions-section">
-            <RegionalStats regions={data?.regions} />
-          </section>
+            {activeTab === 'managers' && (
+              <div className="card">
+                <h3>👥 Статистика менеджерів</h3>
+                <table className="managers-table">
+                  <thead>
+                    <tr>
+                      <th>Менеджер</th>
+                      <th>Всього</th>
+                      <th style={{ color: '#6366f1' }}>Презентації</th>
+                      <th style={{ color: '#22c55e' }}>Домовленості</th>
+                      <th style={{ color: '#ef4444' }}>Відмови</th>
+                      <th style={{ color: '#f59e0b' }}>Конверсія</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...data.managerStats]
+                      .sort((a, b) => b.agreements - a.agreements)
+                      .map(m => (
+                        <tr key={m.name}>
+                          <td>{m.name}</td>
+                          <td><b>{m.total}</b></td>
+                          <td>{m.presentations}</td>
+                          <td><b style={{ color: '#22c55e' }}>{m.agreements}</b></td>
+                          <td style={{ color: '#ef4444' }}>{m.refusals}</td>
+                          <td>
+                            {m.presentations > 0
+                              ? `${((m.agreements / m.presentations) * 100).toFixed(1)}%`
+                              : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
         )}
       </main>
-
-      <footer className="footer">
-        <p>© 2026 Аналітика Шкіл України • Синхронізація кожну годину</p>
-      </footer>
     </div>
   );
 }
-
-export default App;
