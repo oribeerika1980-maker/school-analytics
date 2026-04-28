@@ -60,51 +60,6 @@ function StatCard({ value, label, color, icon, suffix = '' }) {
   );
 }
 
-const UKRAINE_REGIONS = {
-  'Волинська': { x: 90, y: 120 }, 'Рівненська': { x: 120, y: 145 },
-  'Житомирська': { x: 160, y: 165 }, 'Київська': { x: 225, y: 165 },
-  'Чернігівська': { x: 255, y: 130 }, 'Сумська': { x: 340, y: 148 },
-  'Харківська': { x: 390, y: 188 }, 'Полтавська': { x: 330, y: 210 },
-  'Черкаська': { x: 258, y: 228 }, 'Кіровоградська': { x: 268, y: 268 },
-  'Дніпропетровська': { x: 340, y: 262 }, 'Донецька': { x: 430, y: 268 },
-  'Запорізька': { x: 368, y: 308 }, 'Херсонська': { x: 312, y: 342 },
-  'Миколаївська': { x: 280, y: 318 }, 'Одеська': { x: 235, y: 358 },
-  'Вінницька': { x: 192, y: 228 }, 'Хмельницька': { x: 160, y: 208 },
-  'Тернопільська': { x: 132, y: 212 }, 'Чернівецька': { x: 148, y: 268 },
-  'Івано-Франківська': { x: 105, y: 232 }, 'Львівська': { x: 88, y: 192 },
-  'Закарпатська': { x: 72, y: 252 },
-};
-
-function UkraineMap({ regional }) {
-  const maxVal = Math.max(...regional.map(r => r.total), 1);
-  const regionMap = {};
-  regional.forEach(r => { regionMap[r.region] = r; });
-  return (
-    <div className="map-wrap">
-      <svg viewBox="0 0 520 420" className="ukraine-svg">
-        {Object.entries(UKRAINE_REGIONS).map(([name, pos]) => {
-          const r = regionMap[name];
-          const pct = r ? r.total / maxVal : 0;
-          const size = 10 + pct * 20;
-          const opacity = r ? 0.35 + pct * 0.65 : 0.12;
-          const color = `rgba(99,102,241,${opacity})`;
-          return (
-            <g key={name}>
-              <circle cx={pos.x} cy={pos.y} r={size * 1.8} fill={color} opacity={0.25} />
-              <circle cx={pos.x} cy={pos.y} r={size} fill={color} stroke={r ? 'rgba(99,102,241,0.7)' : 'rgba(255,255,255,0.1)'} strokeWidth={r ? 1.5 : 0.5} />
-              {r && <text x={pos.x} y={pos.y + 4} textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff">{r.total}</text>}
-              {r && <text x={pos.x} y={pos.y + size + 11} textAnchor="middle" fontSize="8" fill="rgba(255,255,255,0.6)">{name.slice(0, 6)}</text>}
-            </g>
-          );
-        })}
-      </svg>
-      <div className="map-legend">
-        <span className="legend-dot" style={{ background: 'rgba(99,102,241,0.2)' }} /> Низька активність
-        <span className="legend-dot" style={{ background: 'rgba(99,102,241,0.9)', marginLeft: 16 }} /> Висока активність
-      </div>
-    </div>
-  );
-}
 
 function DonutChart({ presentations, agreements, refusals }) {
   const total = presentations + agreements + refusals;
